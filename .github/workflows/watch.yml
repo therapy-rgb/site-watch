@@ -20,18 +20,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          ref: main
       - name: Watch the sites
         env:
           MINUTES: ${{ inputs.minutes || '340' }}
+          LOG_DIR: /tmp/site-watch-log
         run: ./watch.sh
       - name: Save the log
         if: always()
         run: |
           git config user.name site-watch
           git config user.email site-watch@users.noreply.github.com
-          git add log
-          git diff --cached --quiet && exit 0
-          git commit -qm "log: run ${{ github.run_id }}"
-          for i in 1 2 3; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
+          for i in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            mkdir -p log
+            for f in /tmp/site-watch-log/*.tsv; do
+              [ -f "$f" ] && cat "$f" >> "log/$(basename "$f")"
+            done
+            git add log
+            git diff --cached --quiet && exit 0
+            git commit -qm "log: run ${{ github.run_id }}"
+            git push -q origin HEAD:main && exit 0
+            sleep 5
+          done
           exit 1

@@ -9,7 +9,8 @@ every=${EVERY:-15}
 # robots.txt, not the home page: Cloudflare counts only HTML as a page view, so a check every 15 seconds (5,760 a
 # day a site) stays out of the traffic numbers (site-pulse.csv). It still proves the site answers.
 sites=(https://marcusberley.com/robots.txt https://suburbandadmode.com/robots.txt https://cafenotes.org/robots.txt)
-mkdir -p log
+log_dir=${LOG_DIR:-log}
+mkdir -p "$log_dir"
 err=$(mktemp)
 start=$(date '+%F %T')
 stop=$((SECONDS + minutes * 60))
@@ -20,11 +21,11 @@ while [ "$SECONDS" -lt "$stop" ]; do
     code=$(curl -sS -o /dev/null -m 10 -A "site-watch (site monitor)" -H "X-Termwatch-Probe: 1" -w '%{http_code}' "$u" 2>"$err")
     if [ "${code:-000}" = 000 ] || [ "${code:-000}" -ge 500 ]; then
       fails=$((fails + 1))
-      printf '%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$u" "${code:-000}" "$(tr '\n' ' ' <"$err")" >>"log/$(date +%F).tsv"
+      printf '%s\t%s\t%s\t%s\n' "$(date '+%F %T')" "$u" "${code:-000}" "$(tr '\n' ' ' <"$err")" >>"$log_dir/$(date +%F).tsv"
     fi
   done
   rounds=$((rounds + 1))
   left=$((every - (SECONDS - t0)))
   [ "$left" -gt 0 ] && sleep "$left"
 done
-printf '# run\t%s\tto %s\t%s rounds\t%s failures\t%s\n' "$start" "$(date '+%F %T')" "$rounds" "$fails" "${GITHUB_RUN_ID:-local}" >>"log/$(date +%F).tsv"
+printf '# run\t%s\tto %s\t%s rounds\t%s failures\t%s\n' "$start" "$(date '+%F %T')" "$rounds" "$fails" "${GITHUB_RUN_ID:-local}" >>"$log_dir/$(date +%F).tsv"
